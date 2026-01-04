@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Linux 判断改错题练习</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
+        .fade-in { animation: fadeIn 0.3s ease-in-out; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        .btn-hover:active { transform: scale(0.95); }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-900 pb-20">
+
+    <!-- Header -->
+    <header class="sticky top-0 z-10 bg-indigo-600 text-white shadow-md p-4">
+        <div class="max-w-md mx-auto flex justify-between items-center">
+            <h1 class="text-xl font-bold">Linux 判断改错</h1>
+            <div id="progress-text" class="bg-indigo-700 px-3 py-1 rounded-full text-sm">1 / 30</div>
+        </div>
+    </header>
+
+    <main class="max-w-md mx-auto p-4 space-y-4">
+        
+        <!-- 跳转功能 -->
+        <div class="bg-white p-3 rounded-xl shadow-sm border border-slate-200 flex gap-2 items-center">
+            <span class="text-sm text-slate-500 flex-shrink-0">跳转至:</span>
+            <input type="number" id="jump-input" min="1" max="30" placeholder="1-30" 
+                   class="w-full px-3 py-1 border rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            <button onclick="jumpToQuestion()" class="bg-indigo-600 text-white px-4 py-1 rounded-lg text-sm font-medium btn-hover">跳转</button>
+        </div>
+
+        <!-- 题目卡片 -->
+        <div id="question-card" class="bg-white rounded-2xl shadow-lg p-6 border border-slate-100 min-h-[400px] flex flex-col">
+            <div class="flex items-start gap-3 mb-8">
+                <span id="question-id" class="bg-indigo-100 text-indigo-700 font-bold px-2 py-1 rounded text-sm mt-1">Q1</span>
+                <h2 id="question-text" class="text-lg font-medium leading-relaxed">加载中...</h2>
+            </div>
+
+            <!-- 判定按钮 -->
+            <div class="grid grid-cols-2 gap-4 flex-grow items-start">
+                <button onclick="handleJudge(true)" class="py-6 rounded-2xl border-2 border-green-100 bg-green-50 text-green-700 font-bold text-xl flex flex-col items-center gap-2 hover:border-green-300 transition-all btn-hover">
+                    <span class="text-3xl">✓</span>
+                    正确
+                </button>
+                <button onclick="handleJudge(false)" class="py-6 rounded-2xl border-2 border-red-100 bg-red-50 text-red-700 font-bold text-xl flex flex-col items-center gap-2 hover:border-red-300 transition-all btn-hover">
+                    <span class="text-3xl">✕</span>
+                    错误
+                </button>
+            </div>
+
+            <!-- 反馈区域 -->
+            <div id="feedback-area" class="mt-8 hidden fade-in">
+                <!-- 改错提示 (仅在题目为错时显示) -->
+                <div id="correction-box" class="mb-4 p-4 rounded-xl bg-red-100 border border-red-200 text-red-800 hidden">
+                    <div class="font-bold flex items-center gap-1 mb-1">
+                        <span>改错：</span>
+                    </div>
+                    <p id="correction-text" class="text-sm font-medium"></p>
+                </div>
+
+                <!-- 结果文本 -->
+                <div id="result-status" class="font-bold text-lg mb-2"></div>
+                
+                <!-- 详细解释 -->
+                <div class="text-slate-600 text-sm border-t border-slate-200 pt-4 leading-relaxed">
+                    <strong class="text-slate-800 italic">知识要点：</strong>
+                    <p id="explanation-text" class="mt-2"></p>
+                </div>
+            </div>
+        </div>
+
+        <!-- 导航按钮 -->
+        <div class="grid grid-cols-2 gap-4">
+            <button id="prev-btn" onclick="prevQuestion()" class="flex items-center justify-center gap-2 py-4 bg-white rounded-xl border border-slate-200 shadow-sm disabled:opacity-50 active:scale-95 transition-all text-slate-600">
+                上一题
+            </button>
+            <button id="next-btn" onclick="nextQuestion()" class="flex items-center justify-center gap-2 py-4 bg-indigo-600 text-white rounded-xl shadow-md active:scale-95 transition-all disabled:opacity-50">
+                下一题
+            </button>
+        </div>
+        
+        <!-- 进度条 -->
+        <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+            <div class="flex justify-between text-xs text-slate-500 mb-2 font-medium uppercase tracking-wider">
+                <span>复习进度</span>
+                <span id="progress-percent">0%</span>
+            </div>
+            <div class="h-2 bg-slate-100 rounded-full overflow-hidden">
+                <div id="progress-bar" class="h-full bg-indigo-500 transition-all duration-300 ease-out" style="width: 0%"></div>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        const questionsData = [
+            { id: 1, q: "Linux 与 UNIX 系统不兼容。", isTrue: false, correction: "Linux 与 UNIX 系统兼容（POSIX 标准）。", explain: "Linux 是在 Unix 的基础上开发出来的，它在很大程度上模仿了 Unix 的接口和行为，遵循 POSIX 规范。" },
+            { id: 2, q: "vi 编辑器有三种基本工作方式，分别是命令方式、输入方式和 ex 转义方式。", isTrue: true, correction: "", explain: "这是 vi 的核心机制：命令模式（默认）、插入模式（输入文本）和末行模式（执行保存、替换等命令）。" },
+            { id: 3, q: "建立 shell 脚本和建立普通文本文件不同，不能使用 vi 等文本编辑器编辑。", isTrue: false, correction: "可以使用 vi 等文本编辑器编辑。", explain: "Shell 脚本本质上就是包含命令的文本文件，赋予执行权限后即可运行。" },
+            { id: 4, q: "iostat 工具可以自动优化磁盘 I/O 的性能。", isTrue: false, correction: "只能检测不能优化。", explain: "iostat 是一个监控工具，用于输出 CPU 使用情况和磁盘 I/O 统计数据，它没有主动调优功能。" },
+            { id: 5, q: "Linux 系统可以通过 quota 机制来实现对用户磁盘资源的控制。", isTrue: true, correction: "", explain: "磁盘配额 (Quota) 可以限制特定用户或组在文件系统上能占用的磁盘空间和文件数量。" },
+            { id: 6, q: "Linux 系统安装过程可能需要对硬盘进行分区。", isTrue: true, correction: "", explain: "安装 Linux 至少需要一个根分区 (/)。通常还会分出 swap 交换分区。" },
+            { id: 7, q: "使用 history 命令可以删除历史清单中所有记录的项。", isTrue: true, correction: "", explain: "使用 history -c 命令可以清除当前 shell 会话的历史记录。" },
+            { id: 8, q: "在 Linux 系统中，用户的关键信息被存放在 /etc/group 中。", isTrue: false, correction: "存放在 /etc/passwd 文件中。", explain: "/etc/passwd 存放用户信息，/etc/group 存放用户组信息。" },
+            { id: 9, q: "安装 Linux 系统时，只能使用一个文件系统。", isTrue: false, correction: "可以使用多个文件系统。", explain: "不同的挂载点（如 /boot, /home）可以采用不同的文件系统类型（如 ext4, xfs）。" },
+            { id: 10, q: "安装使用正版软件，可以有效预防病毒。", isTrue: true, correction: "", explain: "正版软件来源可靠，且官方会及时发布安全补丁，能显著降低风险。" },
+            { id: 11, q: "在 Linux shell 中输入命令时，可以不输入参数或选项，但必须输入命令名。", isTrue: true, correction: "", explain: "命令名是唯一必须的部分。参数和选项是可选的。" },
+            { id: 12, q: "Linux 是一个多用户、多任务的操作系统。", isTrue: true, correction: "", explain: "这是 Linux 的基本特性：支持多个用户同时在线，支持多个进程同时运行。" },
+            { id: 13, q: "在 Linux shell 命令行中， 一行内不允许出现多条命令。", isTrue: false, correction: "可以使用分号（;）分隔出现多条命令。", explain: "例如：date; ls。分号表示顺序执行，&& 表示前一条成功才执行后一条。" },
+            { id: 14, q: "在 Linux 系统的 /etc/passwd 文件内存放有包含真实密码在内的用户信息。", isTrue: false, correction: "现在已经不包含真实密码（存放在 /etc/shadow 中）。", explain: "出于安全考虑，密码被加密并转移到了 /etc/shadow，passwd 文件的密码位通常显示为 x。" },
+            { id: 15, q: "普通用户通过授权可以使用原本只能由超级用户才能运行的命令。", isTrue: true, correction: "", explain: "这通常是通过 sudo 命令实现的。" },
+            { id: 16, q: "完整的计算机系统由软件和硬件两大部分组成。", isTrue: true, correction: "", explain: "硬件是物质基础，软件负责控制和管理。" },
+            { id: 17, q: "执行“cat test1 > test2”命令后， test2 文件内容被追加到 test1 后方。", isTrue: false, correction: "test2 的内容会被 test1 的内容覆盖替换。", explain: "> 是覆盖重定向，>> 才是追加重定向。" },
+            { id: 18, q: "在 Linux 系统中，普通用户也可以任意添加新用户。", isTrue: false, correction: "需要使用 root 用户完成（或通过 sudo）。", explain: "用户管理是系统级操作，涉及敏感文件的修改，必须具有超级用户权限。" },
+            { id: 19, q: "Linux 系统可以通过 quota 机制来实现对用户磁盘资源的控制。", isTrue: true, correction: "", explain: "重复考点。可见 Quota 机制是复习重点。" },
+            { id: 20, q: "防火墙可以用来保护内部的网络不易受到来自 Internet 的侵害。", isTrue: true, correction: "", explain: "防火墙通过预设规则过滤进出网络的数据包。" },
+            { id: 21, q: "vi 编辑器不能同时调入多个文件。", isTrue: false, correction: "可以调入多个文件。", explain: "可以使用 vi file1 file2 命令，然后在编辑器内使用 :next 切换。" },
+            { id: 22, q: "在 shell 中执行 echo date 和 echo `date` ，屏幕上打印的内容相同。", isTrue: false, correction: "前者显示单词 date，后者显示当时的系统时间。", explain: "反引号 `` 是命令替换符，会将命令的执行结果作为字符串嵌入。" },
+            { id: 23, q: "shadow 文件中存放了用户组相关信息。", isTrue: false, correction: "存放的是用户密码相关信息。", explain: "/etc/shadow 专门存放经过加密的用户密码。" },
+            { id: 24, q: "Linux 系统不能访问 MS-DOS、Windows 等分区上的文件。", isTrue: false, correction: "可以通过挂载（mount）访问。", explain: "Linux 支持大多数文件系统（如 FAT, NTFS），只需安装对应驱动并挂载即可。" },
+            { id: 25, q: "在 Internet 上，每个电子邮件地址是唯一的。", isTrue: true, correction: "", explain: "电子邮件地址由用户名和域名组成，确保了全球唯一性。" },
+            { id: 26, q: "使用 cat 命令可以查看文件 /etc/hosts 的内容。", isTrue: true, correction: "", explain: "cat 命令将文件内容输出到标准输出设备（屏幕）。" },
+            { id: 27, q: "在 vi 编辑器的命令方式下按下 i 键切换到输入方式后，将在光标位置前插入文字。", isTrue: true, correction: "", explain: "i 代表 insert，在当前光标前插入；a 代表 append，在光标后插入。" },
+            { id: 28, q: "在 vi 编辑器的命令方式下按下 x 键可以删除光标所在的整行文本。", isTrue: false, correction: "x 命令删除光标处的字符；dd 命令删除整行。", explain: "x 是字符级删除，dd 是行级删除。" },
+            { id: 29, q: "有两个文件 file1 和 file2 ，file2 为非空文件，执行 cat file1 >> file2 后， file2 文件内容全部被替换为 file1 的内容。", isTrue: false, correction: "file1 的内容会追加到 file2 的后面。", explain: ">> 是追加重定向符号。" },
+            { id: 30, q: "Linux 系统中，每一个文件系统将占据硬盘的一个独立分区。", isTrue: true, correction: "", explain: "通常一个文件系统建立在一个磁盘分区之上。如果是逻辑卷管理（LVM）则可以更灵活。" }
+        ];
+
+        let currentIndex = 0;
+        let isJudged = false;
+
+        const qIdEl = document.getElementById('question-id');
+        const qTextEl = document.getElementById('question-text');
+        const feedbackArea = document.getElementById('feedback-area');
+        const correctionBox = document.getElementById('correction-box');
+        const correctionText = document.getElementById('correction-text');
+        const resultStatus = document.getElementById('result-status');
+        const explanationText = document.getElementById('explanation-text');
+        const progressText = document.getElementById('progress-text');
+        const progressPercent = document.getElementById('progress-percent');
+        const progressBar = document.getElementById('progress-bar');
+        const jumpInput = document.getElementById('jump-input');
+
+        function renderQuestion() {
+            const currentQ = questionsData[currentIndex];
+            isJudged = false;
+            
+            // 更新标题和进度
+            qIdEl.innerText = `Q${currentIndex + 1}`;
+            qTextEl.innerText = currentQ.q;
+            progressText.innerText = `${currentIndex + 1} / ${questionsData.length}`;
+            
+            const percent = Math.round(((currentIndex + 1) / questionsData.length) * 100);
+            progressPercent.innerText = `${percent}%`;
+            progressBar.style.width = `${percent}%`;
+
+            // 隐藏反馈
+            feedbackArea.classList.add('hidden');
+            correctionBox.classList.add('hidden');
+            
+            // 按钮状态
+            document.getElementById('prev-btn').disabled = (currentIndex === 0);
+            document.getElementById('next-btn').disabled = (currentIndex === questionsData.length - 1);
+        }
+
+        function handleJudge(userChoice) {
+            if (isJudged) return;
+            
+            const currentQ = questionsData[currentIndex];
+            isJudged = true;
+            
+            const isCorrect = (userChoice === currentQ.isTrue);
+
+            // 显示反馈
+            if (isCorrect) {
+                resultStatus.innerHTML = '<span class="text-green-600">回答正确！</span>';
+            } else {
+                resultStatus.innerHTML = `<span class="text-red-600">回答错误。这道题是 ${currentQ.isTrue ? '正确' : '错误'} 的。</span>`;
+            }
+
+            // 如果题目本身是错的，显示改错提示
+            if (currentQ.isTrue === false) {
+                correctionText.innerText = currentQ.correction;
+                correctionBox.classList.remove('hidden');
+            }
+
+            explanationText.innerText = currentQ.explain;
+            feedbackArea.classList.remove('hidden');
+        }
+
+        function prevQuestion() {
+            if (currentIndex > 0) {
+                currentIndex--;
+                renderQuestion();
+            }
+        }
+
+        function nextQuestion() {
+            if (currentIndex < questionsData.length - 1) {
+                currentIndex++;
+                renderQuestion();
+            }
+        }
+
+        function jumpToQuestion() {
+            const val = parseInt(jumpInput.value);
+            if (val >= 1 && val <= 30) {
+                currentIndex = val - 1;
+                renderQuestion();
+                jumpInput.value = '';
+            }
+        }
+
+        // 初始化
+        window.onload = renderQuestion;
+        
+        // 支持回车跳转
+        jumpInput.onkeydown = (e) => {
+            if (e.key === 'Enter') jumpToQuestion();
+        };
+    </script>
+</body>
+</html>
